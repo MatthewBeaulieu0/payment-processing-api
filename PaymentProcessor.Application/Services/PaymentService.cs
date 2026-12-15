@@ -17,19 +17,16 @@ public sealed class PaymentService(
         PaymentRequest request,
         CancellationToken cancellationToken)
     {
-        var existingPayment = await repository.GetByReferenceAsync(request.PaymentReference, cancellationToken);
-        if (existingPayment is not null)
-        {
-            return ToResponse(existingPayment);
-        }
-
         var payment = new Payment(
             Money.Create(request.Amount, request.Currency),
             request.MerchantId,
             request.PaymentReference);
 
-        await repository.AddAsync(payment, cancellationToken);
-        await repository.SaveChangesAsync(cancellationToken);
+        var (storedPayment, wasCreated) = await repository.GetOrAddAsync(payment, cancellationToken);
+        if (!wasCreated)
+        {
+            return ToResponse(storedPayment);
+        }
 
         for (var attemptNumber = 1; attemptNumber <= MaximumAttempts; attemptNumber++)
         {

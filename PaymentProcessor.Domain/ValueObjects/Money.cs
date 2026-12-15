@@ -18,11 +18,24 @@ public sealed record Money
             throw new ArgumentOutOfRangeException(nameof(amount), "The payment amount must be greater than zero.");
         }
 
-        if (string.IsNullOrWhiteSpace(currency))
+        if (amount > 9999999999999999.99m)
         {
-            throw new ArgumentException("A currency is required.", nameof(currency));
+            throw new ArgumentOutOfRangeException(nameof(amount), "The payment amount exceeds the supported precision.");
         }
 
-        return new Money(amount, currency.Trim().ToUpperInvariant());
+        if (decimal.Round(amount, 2) != amount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amount), "The payment amount may have no more than two decimal places.");
+        }
+
+        var normalizedCurrency = currency?.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(normalizedCurrency) ||
+            normalizedCurrency.Length != 3 ||
+            !normalizedCurrency.All(char.IsLetter))
+        {
+            throw new ArgumentException("Currency must be a three-letter ISO currency code.", nameof(currency));
+        }
+
+        return new Money(amount, normalizedCurrency);
     }
 }

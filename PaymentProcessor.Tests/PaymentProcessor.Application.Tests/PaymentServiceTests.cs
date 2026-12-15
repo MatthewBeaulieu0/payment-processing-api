@@ -18,8 +18,8 @@ public sealed class PaymentServiceTests
 
         var repository = new Mock<IPaymentRepository>();
         repository
-            .Setup(x => x.GetByReferenceAsync("INV-001", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(existing);
+            .Setup(x => x.GetOrAddAsync(It.IsAny<Payment>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((existing, false));
 
         var gateway = new Mock<IPaymentGateway>();
         var retryDelay = new Mock<IRetryDelay>();
@@ -31,13 +31,16 @@ public sealed class PaymentServiceTests
         Assert.Equal(PaymentStatus.Completed, result.Status);
         Assert.Equal(1, result.AttemptCount);
         gateway.VerifyNoOtherCalls();
-        repository.Verify(x => x.AddAsync(It.IsAny<Payment>(), It.IsAny<CancellationToken>()), Times.Never);
+        repository.Verify(x => x.GetOrAddAsync(
+            It.IsAny<Payment>(),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task ProcessAsync_WhenGatewayTimesOut_RetriesWithBackoff()
     {
         var repository = new Mock<IPaymentRepository>();
+        SetupSuccessfulCreation(repository);
         var gateway = new Mock<IPaymentGateway>();
         gateway
             .SetupSequence(x => x.ProcessAsync(
@@ -65,6 +68,7 @@ public sealed class PaymentServiceTests
     public async Task ProcessAsync_WhenGatewayTimesOutThreeTimes_ReturnsFailedPayment()
     {
         var repository = new Mock<IPaymentRepository>();
+        SetupSuccessfulCreation(repository);
         var gateway = new Mock<IPaymentGateway>();
         gateway
             .Setup(x => x.ProcessAsync(
@@ -90,4 +94,11 @@ public sealed class PaymentServiceTests
 
     private static PaymentRequest CreateRequest() =>
         new(100.50m, "cad", "M123", "INV-001");
+
+    private static void SetupSuccessfulCreation(Mock<IPaymentRepository> repository)
+    {
+        repository
+            .Setup(x => x.GetOrAddAsync(It.IsAny<Payment>(), It.IsAny<CancellationToken>()))
+            .Returns<Payment, CancellationToken>((payment, _) => Task.FromResult((payment, true)));
+    }
 }

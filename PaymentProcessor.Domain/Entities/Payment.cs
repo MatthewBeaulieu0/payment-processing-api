@@ -29,9 +29,19 @@ public sealed class Payment
             throw new ArgumentException("A merchant ID is required.", nameof(merchantId));
         }
 
+        if (merchantId.Trim().Length > 100)
+        {
+            throw new ArgumentException("Merchant ID must not exceed 100 characters.", nameof(merchantId));
+        }
+
         if (string.IsNullOrWhiteSpace(paymentReference))
         {
             throw new ArgumentException("A payment reference is required.", nameof(paymentReference));
+        }
+
+        if (paymentReference.Trim().Length > 100)
+        {
+            throw new ArgumentException("Payment reference must not exceed 100 characters.", nameof(paymentReference));
         }
 
         Amount = money.Amount;

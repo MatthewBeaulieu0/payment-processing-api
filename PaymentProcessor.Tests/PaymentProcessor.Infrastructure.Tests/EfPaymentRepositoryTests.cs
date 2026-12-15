@@ -38,4 +38,33 @@ public sealed class EfPaymentRepositoryTests
         Assert.Single(result.Attempts);
         Assert.Equal(GatewayOutcome.Success, result.Attempts.Single().Outcome);
     }
+
+    [Fact]
+    public async Task GetOrAddAsync_WhenReferenceAlreadyExists_ReturnsExistingPayment()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<PaymentDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var dbContext = new PaymentDbContext(options);
+        await dbContext.Database.EnsureCreatedAsync();
+
+        var existing = new Payment(Money.Create(100.50m, "CAD"), "M123", "INV-001");
+        await dbContext.Payments.AddAsync(existing);
+        await dbContext.SaveChangesAsync();
+
+        var duplicate = new Payment(Money.Create(999m, "USD"), "OTHER", "INV-001");
+        var repository = new EfPaymentRepository(dbContext);
+
+        var (payment, wasCreated) = await repository.GetOrAddAsync(
+            duplicate,
+            CancellationToken.None);
+
+        Assert.False(wasCreated);
+        Assert.Equal(existing.Id, payment.Id);
+        Assert.Equal(100.50m, payment.Amount);
+    }
 }
