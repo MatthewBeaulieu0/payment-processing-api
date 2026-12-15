@@ -8,7 +8,6 @@ namespace PaymentProcessor.Infrastructure.Persistence;
 public sealed class EfPaymentRepository(PaymentDbContext dbContext) : IPaymentRepository
 {
     private const int SqliteConstraint = 19;
-    private const int SqliteConstraintUnique = 2067;
 
     public Task<Payment?> GetByReferenceAsync(string paymentReference, CancellationToken cancellationToken) =>
         dbContext.Payments
@@ -29,7 +28,9 @@ public sealed class EfPaymentRepository(PaymentDbContext dbContext) : IPaymentRe
         catch (DbUpdateException exception) when (
             exception.InnerException is SqliteException sqliteException &&
             sqliteException.SqliteErrorCode == SqliteConstraint &&
-            sqliteException.SqliteExtendedErrorCode == SqliteConstraintUnique)
+            sqliteException.Message.Contains(
+                "UNIQUE constraint failed: Payments.PaymentReference",
+                StringComparison.Ordinal))
         {
             dbContext.ChangeTracker.Clear();
 
