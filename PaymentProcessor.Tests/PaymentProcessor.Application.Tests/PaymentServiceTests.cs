@@ -1,4 +1,5 @@
 using Moq;
+using Microsoft.Extensions.Logging.Abstractions;
 using PaymentProcessor.Application.Contracts;
 using PaymentProcessor.Application.Models;
 using PaymentProcessor.Application.Services;
@@ -26,7 +27,11 @@ public sealed class PaymentServiceTests
 
         var gateway = new Mock<IPaymentGateway>();
         var retryDelay = new Mock<IRetryDelay>();
-        var service = new PaymentService(repository.Object, gateway.Object, retryDelay.Object);
+        var service = new PaymentService(
+            repository.Object,
+            gateway.Object,
+            retryDelay.Object,
+            NullLogger<PaymentService>.Instance);
 
         var result = await service.ProcessAsync(CreateRequest(), CancellationToken.None);
 
@@ -59,7 +64,11 @@ public sealed class PaymentServiceTests
             .ReturnsAsync(GatewayOutcome.Success);
 
         var retryDelay = new Mock<IRetryDelay>();
-        var service = new PaymentService(repository.Object, gateway.Object, retryDelay.Object);
+        var service = new PaymentService(
+            repository.Object,
+            gateway.Object,
+            retryDelay.Object,
+            NullLogger<PaymentService>.Instance);
 
         var result = await service.ProcessAsync(CreateRequest(), CancellationToken.None);
 
@@ -89,7 +98,11 @@ public sealed class PaymentServiceTests
             .ReturnsAsync(GatewayOutcome.Timeout);
 
         var retryDelay = new Mock<IRetryDelay>();
-        var service = new PaymentService(repository.Object, gateway.Object, retryDelay.Object);
+        var service = new PaymentService(
+            repository.Object,
+            gateway.Object,
+            retryDelay.Object,
+            NullLogger<PaymentService>.Instance);
 
         var result = await service.ProcessAsync(CreateRequest(), CancellationToken.None);
 
@@ -115,7 +128,8 @@ public sealed class PaymentServiceTests
         var service = new PaymentService(
             repository.Object,
             Mock.Of<IPaymentGateway>(),
-            Mock.Of<IRetryDelay>());
+            Mock.Of<IRetryDelay>(),
+            NullLogger<PaymentService>.Instance);
 
         var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
             service.ProcessAsync(

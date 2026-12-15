@@ -18,6 +18,7 @@ The solution is designed to show the reliability concerns in the technical assig
 - Seeded merchants (`M001` through `M005`)
 - Request validation
 - Swagger/OpenAPI documentation
+- Structured payment lifecycle logging with correlation IDs
 - Separate application, infrastructure, and API tests
 
 ## Architecture
@@ -101,6 +102,14 @@ Unknown merchants return HTTP `400 Bad Request`.
 - Concurrent requests with the same reference resolve to the same payment ID.
 
 The API returns `200 OK` for both a newly processed payment and an existing idempotent request. The response body contains the payment status and attempt count.
+
+## Logging
+
+The API logs payment creation, gateway attempts, retries, final outcomes, and idempotent requests.
+
+Clients can provide an `X-Correlation-ID` header. If omitted, the API generates one and returns it in the response headers. The correlation ID appears in all payment log messages for that request.
+
+EF Core SQL command logging is reduced to warnings so normal API runs remain concise.
 
 ## Simulated gateway
 
