@@ -12,7 +12,7 @@ public sealed class PaymentsControllerTests
     [Fact]
     public async Task ProcessPayment_WhenRequestSucceeds_ReturnsOkWithResponse()
     {
-        var request = new PaymentRequest(100.50m, "CAD", "M123", "INV-001");
+        var request = new PaymentRequest(100.50m, "CAD", "M001", "INV-001");
         var response = new PaymentResponse(
             Guid.NewGuid(),
             request.Amount,

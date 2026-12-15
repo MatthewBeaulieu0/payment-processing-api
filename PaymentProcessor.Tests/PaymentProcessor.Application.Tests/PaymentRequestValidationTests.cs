@@ -6,13 +6,13 @@ namespace PaymentProcessor.Application.Tests;
 public sealed class PaymentRequestValidationTests
 {
     [Theory]
-    [InlineData(0, "CAD", "M123", "INV-001")]
-    [InlineData(-1, "CAD", "M123", "INV-001")]
-    [InlineData(1.001, "CAD", "M123", "INV-001")]
-    [InlineData(1, "C", "M123", "INV-001")]
-    [InlineData(1, "C1D", "M123", "INV-001")]
+    [InlineData(0, "CAD", "M001", "INV-001")]
+    [InlineData(-1, "CAD", "M001", "INV-001")]
+    [InlineData(1.001, "CAD", "M001", "INV-001")]
+    [InlineData(1, "C", "M001", "INV-001")]
+    [InlineData(1, "C1D", "M001", "INV-001")]
     [InlineData(1, "CAD", "", "INV-001")]
-    [InlineData(1, "CAD", "M123", "")]
+    [InlineData(1, "CAD", "M001", "")]
     public void Validate_WhenRequestIsInvalid_ReturnsValidationErrors(
         decimal amount,
         string currency,
@@ -29,7 +29,7 @@ public sealed class PaymentRequestValidationTests
     [Fact]
     public void Validate_WhenRequestIsValid_ReturnsNoErrors()
     {
-        var request = new PaymentRequest(100.50m, "cad", "M123", "INV-001");
+        var request = new PaymentRequest(100.50m, "cad", "M001", "INV-001");
 
         var results = Validate(request);
 

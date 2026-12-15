@@ -13,12 +13,12 @@ public sealed class PaymentServiceTests
     [Fact]
     public async Task ProcessAsync_WhenReferenceWasAlreadyProcessed_ReturnsOriginalPayment()
     {
-        var existing = new Payment(Money.Create(100.50m, "CAD"), "M123", "INV-001");
+        var existing = new Payment(Money.Create(100.50m, "CAD"), "M001", "INV-001");
         existing.RecordAttempt(1, GatewayOutcome.Success);
 
         var repository = new Mock<IPaymentRepository>();
         repository
-            .Setup(x => x.MerchantExistsAsync("M123", It.IsAny<CancellationToken>()))
+            .Setup(x => x.MerchantExistsAsync("M001", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         repository
             .Setup(x => x.GetOrAddAsync(It.IsAny<Payment>(), It.IsAny<CancellationToken>()))
@@ -44,7 +44,7 @@ public sealed class PaymentServiceTests
     {
         var repository = new Mock<IPaymentRepository>();
         repository
-            .Setup(x => x.MerchantExistsAsync("M123", It.IsAny<CancellationToken>()))
+            .Setup(x => x.MerchantExistsAsync("M001", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         SetupSuccessfulCreation(repository);
         var gateway = new Mock<IPaymentGateway>();
@@ -53,7 +53,7 @@ public sealed class PaymentServiceTests
                 It.IsAny<Guid>(),
                 100.50m,
                 "CAD",
-                "M123",
+                "M001",
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(GatewayOutcome.Timeout)
             .ReturnsAsync(GatewayOutcome.Success);
@@ -66,7 +66,7 @@ public sealed class PaymentServiceTests
         Assert.Equal(PaymentStatus.Completed, result.Status);
         Assert.Equal(2, result.AttemptCount);
         gateway.Verify(x => x.ProcessAsync(
-            It.IsAny<Guid>(), 100.50m, "CAD", "M123", It.IsAny<CancellationToken>()), Times.Exactly(2));
+            It.IsAny<Guid>(), 100.50m, "CAD", "M001", It.IsAny<CancellationToken>()), Times.Exactly(2));
         retryDelay.Verify(x => x.DelayAsync(1, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -75,7 +75,7 @@ public sealed class PaymentServiceTests
     {
         var repository = new Mock<IPaymentRepository>();
         repository
-            .Setup(x => x.MerchantExistsAsync("M123", It.IsAny<CancellationToken>()))
+            .Setup(x => x.MerchantExistsAsync("M001", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         SetupSuccessfulCreation(repository);
         var gateway = new Mock<IPaymentGateway>();
@@ -102,7 +102,7 @@ public sealed class PaymentServiceTests
     }
 
     private static PaymentRequest CreateRequest() =>
-        new(100.50m, "cad", "M123", "INV-001");
+        new(100.50m, "cad", "M001", "INV-001");
 
     [Fact]
     public async Task ProcessAsync_WhenMerchantDoesNotExist_ThrowsArgumentException()
