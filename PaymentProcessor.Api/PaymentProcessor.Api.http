@@ -1,0 +1,13 @@
+@PaymentProcessor.Api_HostAddress = http://localhost:5147
+
+POST {{PaymentProcessor.Api_HostAddress}}/payments
+Content-Type: application/json
+
+{
+  "amount": 100.50,
+  "currency": "CAD",
+  "merchantId": "M123",
+  "paymentReference": "INV-001"
+}
+
+###

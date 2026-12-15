@@ -1,0 +1,12 @@
+.dotnet/
+.nuget-packages/
+.nuget-http-cache/
+.nuget-temp/
+.nuget-temp-*/
+
+**/bin/
+**/obj/
+
+*.db
+*.db-shm
+*.db-wal
