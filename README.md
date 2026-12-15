@@ -30,12 +30,14 @@ Open `http://localhost:5147/swagger`.
 {
   "amount": 100.50,
   "currency": "CAD",
-  "merchantId": "M123",
+  "merchantId": "M001",
   "paymentReference": "INV-001"
 }
 ```
 
 Submitting the same `paymentReference` returns the original payment result without calling the gateway again. The SQLite database is created automatically as `payments.db`.
+
+The database also seeds five merchants (`M001` through `M005`). Requests using any other merchant ID are rejected with HTTP 400.
 
 ## Test
 

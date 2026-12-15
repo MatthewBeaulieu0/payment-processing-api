@@ -1,11 +1,15 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel;
 
 namespace PaymentProcessor.Application.Models;
 
 public sealed record PaymentRequest(
     decimal Amount,
+    [property: DefaultValue("CAD")]
     string Currency,
+    [property: DefaultValue("M001")]
     string MerchantId,
+    [property: DefaultValue("INV-001")]
     string PaymentReference) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

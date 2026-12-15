@@ -5,11 +5,24 @@ namespace PaymentProcessor.Infrastructure.Persistence;
 
 public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options) : DbContext(options)
 {
+    public DbSet<Merchant> Merchants => Set<Merchant>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentAttempt> PaymentAttempts => Set<PaymentAttempt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var merchant = modelBuilder.Entity<Merchant>();
+        merchant.ToTable("Merchants");
+        merchant.HasKey(x => x.Id);
+        merchant.Property(x => x.Id).HasMaxLength(100);
+        merchant.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        merchant.HasData(
+            new Merchant("M001", "Merchant One"),
+            new Merchant("M002", "Merchant Two"),
+            new Merchant("M003", "Merchant Three"),
+            new Merchant("M004", "Merchant Four"),
+            new Merchant("M005", "Merchant Five"));
+
         var payment = modelBuilder.Entity<Payment>();
         payment.ToTable("Payments");
         payment.HasKey(x => x.Id);
@@ -19,6 +32,10 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
         payment.Property(x => x.PaymentReference).HasMaxLength(100).IsRequired();
         payment.HasIndex(x => x.PaymentReference).IsUnique();
         payment.Navigation(x => x.Attempts).HasField("_attempts");
+        payment.HasOne<Merchant>()
+            .WithMany()
+            .HasForeignKey(x => x.MerchantId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         var attempt = modelBuilder.Entity<PaymentAttempt>();
         attempt.ToTable("PaymentAttempts");

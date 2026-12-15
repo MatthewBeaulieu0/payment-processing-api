@@ -9,6 +9,11 @@ public sealed class EfPaymentRepository(PaymentDbContext dbContext) : IPaymentRe
 {
     private const int SqliteConstraint = 19;
 
+    public Task<bool> MerchantExistsAsync(string merchantId, CancellationToken cancellationToken) =>
+        dbContext.Merchants.AnyAsync(
+            x => x.Id == merchantId.Trim(),
+            cancellationToken);
+
     public Task<Payment?> GetByReferenceAsync(string paymentReference, CancellationToken cancellationToken) =>
         dbContext.Payments
             .Include(x => x.Attempts)

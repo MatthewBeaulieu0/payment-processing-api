@@ -18,6 +18,9 @@ public sealed class PaymentServiceTests
 
         var repository = new Mock<IPaymentRepository>();
         repository
+            .Setup(x => x.MerchantExistsAsync("M123", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        repository
             .Setup(x => x.GetOrAddAsync(It.IsAny<Payment>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((existing, false));
 
@@ -40,6 +43,9 @@ public sealed class PaymentServiceTests
     public async Task ProcessAsync_WhenGatewayTimesOut_RetriesWithBackoff()
     {
         var repository = new Mock<IPaymentRepository>();
+        repository
+            .Setup(x => x.MerchantExistsAsync("M123", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         SetupSuccessfulCreation(repository);
         var gateway = new Mock<IPaymentGateway>();
         gateway
@@ -68,6 +74,9 @@ public sealed class PaymentServiceTests
     public async Task ProcessAsync_WhenGatewayTimesOutThreeTimes_ReturnsFailedPayment()
     {
         var repository = new Mock<IPaymentRepository>();
+        repository
+            .Setup(x => x.MerchantExistsAsync("M123", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         SetupSuccessfulCreation(repository);
         var gateway = new Mock<IPaymentGateway>();
         gateway
@@ -94,6 +103,27 @@ public sealed class PaymentServiceTests
 
     private static PaymentRequest CreateRequest() =>
         new(100.50m, "cad", "M123", "INV-001");
+
+    [Fact]
+    public async Task ProcessAsync_WhenMerchantDoesNotExist_ThrowsArgumentException()
+    {
+        var repository = new Mock<IPaymentRepository>();
+        repository
+            .Setup(x => x.MerchantExistsAsync("M999", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var service = new PaymentService(
+            repository.Object,
+            Mock.Of<IPaymentGateway>(),
+            Mock.Of<IRetryDelay>());
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ProcessAsync(
+                new PaymentRequest(100.50m, "CAD", "M999", "INV-999"),
+                CancellationToken.None));
+
+        Assert.Equal("MerchantId", exception.ParamName);
+    }
 
     private static void SetupSuccessfulCreation(Mock<IPaymentRepository> repository)
     {

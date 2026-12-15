@@ -17,6 +17,13 @@ public sealed class PaymentService(
         PaymentRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await repository.MerchantExistsAsync(request.MerchantId, cancellationToken))
+        {
+            throw new ArgumentException(
+                $"Merchant '{request.MerchantId}' does not exist.",
+                nameof(request.MerchantId));
+        }
+
         var payment = new Payment(
             Money.Create(request.Amount, request.Currency),
             request.MerchantId,

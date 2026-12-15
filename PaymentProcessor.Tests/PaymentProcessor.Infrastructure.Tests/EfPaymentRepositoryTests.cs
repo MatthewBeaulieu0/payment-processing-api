@@ -10,6 +10,25 @@ namespace PaymentProcessor.Infrastructure.Tests;
 public sealed class EfPaymentRepositoryTests
 {
     [Fact]
+    public async Task MerchantExistsAsync_WhenMerchantIsSeeded_ReturnsTrue()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<PaymentDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var dbContext = new PaymentDbContext(options);
+        await dbContext.Database.EnsureCreatedAsync();
+        var repository = new EfPaymentRepository(dbContext);
+
+        var exists = await repository.MerchantExistsAsync("M001", CancellationToken.None);
+
+        Assert.True(exists);
+    }
+
+    [Fact]
     public async Task GetByReferenceAsync_WhenPaymentExists_ReturnsPaymentAndAttempts()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
@@ -22,7 +41,7 @@ public sealed class EfPaymentRepositoryTests
         await using var dbContext = new PaymentDbContext(options);
         await dbContext.Database.EnsureCreatedAsync();
 
-        var payment = new Payment(Money.Create(100.50m, "CAD"), "M123", "INV-001");
+        var payment = new Payment(Money.Create(100.50m, "CAD"), "M001", "INV-001");
         var attempt = payment.RecordAttempt(1, GatewayOutcome.Success);
 
         await dbContext.Payments.AddAsync(payment);
@@ -52,7 +71,7 @@ public sealed class EfPaymentRepositoryTests
         await using var dbContext = new PaymentDbContext(options);
         await dbContext.Database.EnsureCreatedAsync();
 
-        var existing = new Payment(Money.Create(100.50m, "CAD"), "M123", "INV-001");
+        var existing = new Payment(Money.Create(100.50m, "CAD"), "M001", "INV-001");
         await dbContext.Payments.AddAsync(existing);
         await dbContext.SaveChangesAsync();
 

@@ -6,7 +6,7 @@ Content-Type: application/json
 {
   "amount": 100.50,
   "currency": "CAD",
-  "merchantId": "M123",
+  "merchantId": "M001",
   "paymentReference": "INV-001"
 }
 
