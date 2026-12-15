@@ -10,8 +10,14 @@ public static class DatabaseInitializer
 
     public static async Task InitializeAsync(
         PaymentDbContext dbContext,
+        bool resetDatabase,
         CancellationToken cancellationToken = default)
     {
+        if (resetDatabase)
+        {
+            await dbContext.Database.EnsureDeletedAsync(cancellationToken);
+        }
+
         await dbContext.Database.EnsureCreatedAsync(cancellationToken);
 
         await dbContext.Database.ExecuteSqlRawAsync(

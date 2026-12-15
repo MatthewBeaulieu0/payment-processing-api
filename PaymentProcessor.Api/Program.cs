@@ -23,7 +23,9 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
-    await DatabaseInitializer.InitializeAsync(dbContext);
+    await DatabaseInitializer.InitializeAsync(
+        dbContext,
+        resetDatabase: app.Environment.IsDevelopment());
 }
 
 if (app.Environment.IsDevelopment())

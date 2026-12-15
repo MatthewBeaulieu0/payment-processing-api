@@ -56,6 +56,8 @@ http://localhost:5147/swagger
 
 The API creates `PaymentProcessor.Api/payments.db` automatically and seeds merchants `M001` through `M005`.
 
+When running in the Development environment, startup deletes and recreates the database so local demonstrations always start with no payments or attempts. Other environments preserve existing database data.
+
 ## Create a payment
 
 Send:
