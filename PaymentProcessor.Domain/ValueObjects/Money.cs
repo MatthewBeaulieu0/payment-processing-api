@@ -2,6 +2,9 @@ namespace PaymentProcessor.Domain.ValueObjects;
 
 public sealed record Money
 {
+    private const int MaximumDecimalPlaces = 2;
+    private const decimal MaximumAmount = 9999999999999999.99m;
+
     public decimal Amount { get; }
     public string Currency { get; }
 
@@ -18,12 +21,12 @@ public sealed record Money
             throw new ArgumentOutOfRangeException(nameof(amount), "The payment amount must be greater than zero.");
         }
 
-        if (amount > 9999999999999999.99m)
+        if (amount > MaximumAmount)
         {
             throw new ArgumentOutOfRangeException(nameof(amount), "The payment amount exceeds the supported precision.");
         }
 
-        if (decimal.Round(amount, 2) != amount)
+        if (decimal.Round(amount, MaximumDecimalPlaces) != amount)
         {
             throw new ArgumentOutOfRangeException(nameof(amount), "The payment amount may have no more than two decimal places.");
         }

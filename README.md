@@ -35,6 +35,21 @@ The solution is designed to show the reliability concerns in the technical assig
 
 The domain does not depend on ASP.NET Core, EF Core, or SQLite. Infrastructure is isolated behind application interfaces.
 
+### Repository pattern
+
+The application uses [`IPaymentRepository`](./PaymentProcessor.Application/Contracts/IPaymentRepository.cs) to access persisted payment data without depending on EF Core.
+
+The flow is:
+
+1. `PaymentService` calls `IPaymentRepository`.
+2. `EfPaymentRepository` implements the interface using `PaymentDbContext`.
+3. EF Core translates repository operations into SQLite queries and commands.
+4. Dependency injection connects the interface to the implementation in `Program.cs`.
+
+This keeps business orchestration independent from database technology and makes application behavior easier to test with mocks.
+
+The repository is intentionally scoped to this payment workflow. It includes merchant lookup, payment idempotency, payment creation, and attempt persistence rather than exposing a generic CRUD repository.
+
 ## Prerequisites
 
 - .NET 10 SDK

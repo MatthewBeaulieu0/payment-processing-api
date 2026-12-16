@@ -24,114 +24,201 @@ public sealed class PaymentService(
             request.PaymentReference,
             request.MerchantId);
 
-        if (!await repository.MerchantExistsAsync(request.MerchantId, cancellationToken))
-        {
-            logger.LogWarning(
-                "Rejected payment {PaymentReference}: merchant {MerchantId} does not exist",
-                request.PaymentReference,
-                request.MerchantId);
+        await ValidateMerchantAsync(request, cancellationToken);
 
-            throw new ArgumentException(
-                $"Merchant '{request.MerchantId}' does not exist.",
-                nameof(request.MerchantId));
+        var payment = CreatePayment(request);
+        var (storedPayment, wasCreated) = await GetOrCreatePaymentAsync(payment, cancellationToken);
+        if (!wasCreated)
+        {
+            return ToResponse(storedPayment);
         }
 
-        var payment = new Payment(
+        await ProcessGatewayAttemptsAsync(payment, cancellationToken);
+        return ToResponse(payment);
+    }
+
+    private async Task ValidateMerchantAsync(
+        PaymentRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (await repository.MerchantExistsAsync(request.MerchantId, cancellationToken))
+        {
+            return;
+        }
+
+        logger.LogWarning(
+            "Rejected payment {PaymentReference}: merchant {MerchantId} does not exist",
+            request.PaymentReference,
+            request.MerchantId);
+
+        throw new ArgumentException(
+            $"Merchant '{request.MerchantId}' does not exist.",
+            nameof(request));
+    }
+
+    private static Payment CreatePayment(PaymentRequest request) =>
+        new(
             Money.Create(request.Amount, request.Currency),
             request.MerchantId,
             request.PaymentReference);
 
-        var (storedPayment, wasCreated) = await repository.GetOrAddAsync(payment, cancellationToken);
-        if (!wasCreated)
+    private async Task<(Payment Payment, bool WasCreated)> GetOrCreatePaymentAsync(
+        Payment payment,
+        CancellationToken cancellationToken)
+    {
+        var result = await repository.GetOrAddAsync(payment, cancellationToken);
+        if (!result.WasCreated)
         {
             logger.LogInformation(
                 "Returning existing payment {PaymentId} for reference {PaymentReference}",
-                storedPayment.Id,
-                request.PaymentReference);
-
-            return ToResponse(storedPayment);
+                result.Payment.Id,
+                result.Payment.PaymentReference);
         }
 
+        return result;
+    }
+
+    private async Task ProcessGatewayAttemptsAsync(
+        Payment payment,
+        CancellationToken cancellationToken)
+    {
         for (var attemptNumber = 1; attemptNumber <= MaximumAttempts; attemptNumber++)
         {
-            GatewayOutcome outcome;
-            string? gatewayError = null;
-
-            try
-            {
-                logger.LogInformation(
-                    "Calling payment gateway for payment {PaymentId}, attempt {AttemptNumber}",
-                    payment.Id,
-                    attemptNumber);
-
-                outcome = await gateway.ProcessAsync(
-                    payment.Id,
-                    payment.Amount,
-                    payment.Currency,
-                    payment.MerchantId,
-                    cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                outcome = GatewayOutcome.Timeout;
-                gatewayError = exception.Message;
-                logger.LogError(
-                    exception,
-                    "Payment gateway threw an exception for payment {PaymentId}, attempt {AttemptNumber}",
-                    payment.Id,
-                    attemptNumber);
-            }
-
-            if (outcome == GatewayOutcome.Timeout)
-            {
-                if (attemptNumber == MaximumAttempts)
-                {
-                    var attempt = payment.RecordAttempt(
-                        attemptNumber,
-                        GatewayOutcome.Failure,
-                        gatewayError ?? "The payment gateway timed out after all retries.");
-                    await repository.AddAttemptAsync(attempt, cancellationToken);
-                    await repository.SaveChangesAsync(cancellationToken);
-                    logger.LogWarning(
-                        "Payment {PaymentId} failed after {AttemptNumber} timeout attempts",
-                        payment.Id,
-                        attemptNumber);
-                    break;
-                }
-
-                var timeoutAttempt = payment.RecordAttempt(
-                    attemptNumber,
-                    outcome,
-                    gatewayError ?? "The payment gateway timed out.");
-                await repository.AddAttemptAsync(timeoutAttempt, cancellationToken);
-                await repository.SaveChangesAsync(cancellationToken);
-                logger.LogWarning(
-                    "Payment {PaymentId} timed out on attempt {AttemptNumber}; retrying",
-                    payment.Id,
-                    attemptNumber);
-                await retryDelay.DelayAsync(attemptNumber, cancellationToken);
-                continue;
-            }
-
-            var completedAttempt = payment.RecordAttempt(
+            var finished = await ProcessGatewayAttemptAsync(
+                payment,
                 attemptNumber,
-                outcome,
-                outcome == GatewayOutcome.Failure ? "The payment gateway rejected the payment." : null);
-            await repository.AddAttemptAsync(completedAttempt, cancellationToken);
-            await repository.SaveChangesAsync(cancellationToken);
-            logger.LogInformation(
-                "Payment {PaymentId} finished with status {PaymentStatus} on attempt {AttemptNumber}",
-                payment.Id,
-                payment.Status,
-                attemptNumber);
-            break;
+                cancellationToken);
+
+            if (finished)
+            {
+                return;
+            }
+        }
+    }
+
+    private async Task<bool> ProcessGatewayAttemptAsync(
+        Payment payment,
+        int attemptNumber,
+        CancellationToken cancellationToken)
+    {
+        var (outcome, errorMessage) = await CallGatewayAsync(
+            payment,
+            attemptNumber,
+            cancellationToken);
+
+        if (outcome == GatewayOutcome.Timeout)
+        {
+            return await HandleTimeoutAsync(
+                payment,
+                attemptNumber,
+                errorMessage,
+                cancellationToken);
         }
 
-        return ToResponse(payment);
+        await RecordAttemptAsync(
+            payment,
+            attemptNumber,
+            outcome,
+            outcome == GatewayOutcome.Failure
+                ? "The payment gateway rejected the payment."
+                : null,
+            cancellationToken);
+
+        logger.LogInformation(
+            "Payment {PaymentId} finished with status {PaymentStatus} on attempt {AttemptNumber}",
+            payment.Id,
+            payment.Status,
+            attemptNumber);
+
+        return true;
+    }
+
+    private async Task<(GatewayOutcome Outcome, string? ErrorMessage)> CallGatewayAsync(
+        Payment payment,
+        int attemptNumber,
+        CancellationToken cancellationToken)
+    {
+        logger.LogInformation(
+            "Calling payment gateway for payment {PaymentId}, attempt {AttemptNumber}",
+            payment.Id,
+            attemptNumber);
+
+        try
+        {
+            var outcome = await gateway.ProcessAsync(
+                payment.Id,
+                payment.Amount,
+                payment.Currency,
+                payment.MerchantId,
+                cancellationToken);
+
+            return (outcome, null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(
+                exception,
+                "Payment gateway threw an exception for payment {PaymentId}, attempt {AttemptNumber}",
+                payment.Id,
+                attemptNumber);
+
+            return (GatewayOutcome.Timeout, exception.Message);
+        }
+    }
+
+    private async Task<bool> HandleTimeoutAsync(
+        Payment payment,
+        int attemptNumber,
+        string? errorMessage,
+        CancellationToken cancellationToken)
+    {
+        if (attemptNumber == MaximumAttempts)
+        {
+            await RecordAttemptAsync(
+                payment,
+                attemptNumber,
+                GatewayOutcome.Failure,
+                errorMessage ?? "The payment gateway timed out after all retries.",
+                cancellationToken);
+
+            logger.LogWarning(
+                "Payment {PaymentId} failed after {AttemptNumber} timeout attempts",
+                payment.Id,
+                attemptNumber);
+
+            return true;
+        }
+
+        await RecordAttemptAsync(
+            payment,
+            attemptNumber,
+            GatewayOutcome.Timeout,
+            errorMessage ?? "The payment gateway timed out.",
+            cancellationToken);
+
+        logger.LogWarning(
+            "Payment {PaymentId} timed out on attempt {AttemptNumber}; retrying",
+            payment.Id,
+            attemptNumber);
+
+        await retryDelay.DelayAsync(attemptNumber, cancellationToken);
+        return false;
+    }
+
+    private async Task RecordAttemptAsync(
+        Payment payment,
+        int attemptNumber,
+        GatewayOutcome outcome,
+        string? errorMessage,
+        CancellationToken cancellationToken)
+    {
+        var attempt = payment.RecordAttempt(attemptNumber, outcome, errorMessage);
+        await repository.AddAttemptAsync(attempt, cancellationToken);
+        await repository.SaveChangesAsync(cancellationToken);
     }
 
     private static PaymentResponse ToResponse(Payment payment) =>

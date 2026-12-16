@@ -136,7 +136,7 @@ public sealed class PaymentServiceTests
                 new PaymentRequest(100.50m, "CAD", "M999", "INV-999"),
                 CancellationToken.None));
 
-        Assert.Equal("MerchantId", exception.ParamName);
+        Assert.Equal("request", exception.ParamName);
     }
 
     private static void SetupSuccessfulCreation(Mock<IPaymentRepository> repository)
